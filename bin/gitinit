@@ -164,6 +164,17 @@ debug "alias=$alias owner=$owner"
 
 repo_name="${abs_target:t}"
 
+# An explicit --remote URL is the source of truth for the repo's owner AND name;
+# the local folder name must not drive the GitHub create target. Otherwise gh
+# would create <owner>/<folder> while origin/push point at the URL's name, which
+# then 404s on push ("Repository not found").
+if [[ -n "$forced_remote_url" ]]; then
+  u_owner=$(parse_remote_owner "$forced_remote_url")
+  u_repo=$(parse_remote_repo "$forced_remote_url")
+  [[ -n "$u_owner" ]] && owner="$u_owner"
+  [[ -n "$u_repo"  ]] && repo_name="$u_repo"
+fi
+
 # Scope guard: gitinit is for NEW repos. Refuse a folder that's already a repo
 # (adopting an existing repo's history/remote is a separate flow).
 if [[ -e "$target_dir/.git" ]]; then
@@ -272,8 +283,8 @@ if [[ -n "$forced_remote_url" ]]; then
     target_host=$(alias_to_host "$alias")
     [[ "${match[1]}" != "$target_host" ]] && remote_url="git@${target_host}:${match[2]}"
   fi
-  # Keep the GitHub create target consistent with the explicit URL.
-  owner="$(parse_remote_owner "$remote_url")"
+  # owner + repo_name already came from this URL (see above), so the gh create
+  # target and this push URL stay in agreement.
 elif [[ -n "$alias" && -n "$owner" ]]; then
   remote_url="git@$(alias_to_host "$alias"):${owner}/${repo_name}.git"
 fi

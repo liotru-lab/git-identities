@@ -200,6 +200,23 @@ IDS
     "gh repo create other-org/remoted --private" \
     "$(cat "$stub6/gh-calls.log" 2>/dev/null)"
 
+  describe "gitinit --remote: repo NAME comes from the URL, not the folder"
+  # Folder is 'localfolder' but the --remote URL names 'realname'. gh must create
+  # <owner>/realname (matching the push target), never <owner>/localfolder — else
+  # the push 404s with "Repository not found".
+  local stub6b; stub6b=$(_mktemp_dir)/bin
+  make_gh_stub "$stub6b"
+  make_bare "$remotes" acme other-org/realname.git >/dev/null
+  local rnf; rnf=$(_mktemp_dir)
+  ( cd "$rnf" && env PATH="$stub6b:$PATH" zsh "$gi" --profile acme -s -y \
+      --remote git@ssh-acme:other-org/realname.git localfolder >/dev/null 2>&1 )
+  assert_eq "gh repo create uses the URL's repo name (not the folder)" \
+    "gh repo create other-org/realname --private" \
+    "$(cat "$stub6b/gh-calls.log" 2>/dev/null)"
+  assert_eq "origin matches the create target" \
+    "git@ssh-acme:other-org/realname.git" \
+    "$(git -C "$rnf/localfolder" config remote.origin.url 2>/dev/null)"
+
   describe "gitinit --owner needs a value → exit 2"
   assert_status "--owner with no value" 2 zsh "$gi" --owner
 
